@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Weather Station</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
+<style>
+  body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+  h1 { text-align: center; margin-bottom: 4px; }
+  #status { text-align: center; font-size: 14px; margin-bottom: 20px; color: #94a3b8; }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 16px 24px; min-width: 150px; text-align: center; }
+  .card .value { font-size: 28px; font-weight: bold; }
+  .card .label { font-size: 13px; color: #94a3b8; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .chart-box { background: #1e293b; border-radius: 10px; padding: 12px; }
+</style>
+</head>
+<body>
+<h1>ESP32 Weather Station</h1>
+<div id="status">Connecting...</div>
+
+<div class="cards">
+  <div class="card"><div class="value" id="tempVal">--</div><div class="label">Temperature (C)</div></div>
+  <div class="card"><div class="value" id="humVal">--</div><div class="label">Humidity (%)</div></div>
+  <div class="card"><div class="value" id="presVal">--</div><div class="label">Pressure (hPa)</div></div>
+</div>
+
+<div class="charts">
+  <div class="chart-box"><canvas id="tempChart"></canvas></div>
+  <div class="chart-box"><canvas id="humChart"></canvas></div>
+  <div class="chart-box"><canvas id="presChart"></canvas></div>
+</div>
+
+<script>
+const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
+const TOPIC = "skillnexis/week3/weather/data";
+const MAX_POINTS = 30;
+
+function makeChart(id, label, color) {
+  return new Chart(document.getElementById(id), {
+    type: "line",
+    data: {
+      labels: [],
+      datasets: [{ label: label, data: [], borderColor: color, backgroundColor: color, tension: 0.3, pointRadius: 2 }]
+    },
+    options: {
+      animation: false,
+      scales: {
+        x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 } },
+        y: { ticks: { color: "#94a3b8" } }
+      },
+      plugins: { legend: { labels: { color: "#e2e8f0" } } }
+    }
+  });
+}
+
+const tempChart = makeChart("tempChart", "Temperature (C)", "#f97316");
+const humChart = makeChart("humChart", "Humidity (%)", "#38bdf8");
+const presChart = makeChart("presChart", "Pressure (hPa)", "#a78bfa");
+
+function addPoint(chart, time, value) {
+  chart.data.labels.push(time);
+  chart.data.datasets[0].data.push(value);
+  if (chart.data.labels.length > MAX_POINTS) {
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
+  chart.update();
+}
+
+const statusEl = document.getElementById("status");
+const client = mqtt.connect(BROKER_URL);
+
+client.on("connect", function () {
+  statusEl.textContent = "Connected to broker, waiting for data...";
+  client.subscribe(TOPIC);
+});
+
+client.on("close", function () {
+  statusEl.textContent = "Disconnected";
+});
+
+client.on("message", function (topic, message) {
+  let data;
+  try {
+    data = JSON.parse(message.toString());
+  } catch (e) {
+    return;
+  }
+  const time = new Date().toLocaleTimeString();
+  document.getElementById("tempVal").textContent = data.temp.toFixed(1);
+  document.getElementById("humVal").textContent = data.hum.toFixed(1);
+  document.getElementById("presVal").textContent = data.pres.toFixed(0);
+  addPoint(tempChart, time, data.temp);
+  addPoint(humChart, time, data.hum);
+  addPoint(presChart, time, data.pres);
+  statusEl.textContent = "Last update: " + time;
+});
+</script>
+</body>
+</html>
