@@ -30,4 +30,4 @@ Wireless IoT and displays.
 4. For the weather station, open `dashboard/index.html` in a browser while the ESP32 is running. If you change the topic in the firmware, change it in the dashboard too.
 
 ## Author
-Your Name - Skill Nexis Internship
+Paluru Santhosh - Skill Nexis Internship
